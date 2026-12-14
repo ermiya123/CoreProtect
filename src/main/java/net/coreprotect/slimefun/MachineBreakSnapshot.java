@@ -41,8 +41,14 @@ public final class MachineBreakSnapshot {
         if (id == null || id.isEmpty()) {
             return null;
         }
+        Class<?> presetType = Class.forName("me.mrCookieSlime.Slimefun.api.inventory.BlockMenuPreset", false, loader);
         if (!Boolean.TRUE.equals(storage.getMethod("hasInventory", Block.class).invoke(null, block))) {
-            return unavailable(id);
+            // Slimefun lazily loads legacy menus. Load only a registered,
+            // non-universal preset; otherwise retain an ID-only refusal marker.
+            Object registered = presetType.getMethod("getPreset", String.class).invoke(null, id);
+            if (registered == null || Boolean.TRUE.equals(presetType.getMethod("isUniversalInventory", String.class).invoke(null, id))) {
+                return unavailable(id);
+            }
         }
         String json = (String) storage.getMethod("getBlockInfoAsJson", Block.class).invoke(null, block);
         if (json == null || json.isEmpty()) {
@@ -50,7 +56,6 @@ public final class MachineBreakSnapshot {
         }
         Object menu = storage.getMethod("getInventory", Block.class).invoke(null, block);
         Class<?> menuType = Class.forName("me.mrCookieSlime.Slimefun.api.inventory.BlockMenu", false, loader);
-        Class<?> presetType = Class.forName("me.mrCookieSlime.Slimefun.api.inventory.BlockMenuPreset", false, loader);
         if (!menuType.isInstance(menu)) {
             throw new IllegalStateException("Slimefun menu is unavailable");
         }

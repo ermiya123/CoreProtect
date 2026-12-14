@@ -859,6 +859,11 @@ public class StandardLookupThread implements Runnable {
                                     }
                                     String blockData = (data.length > 12 && data[12] != null && !data[12].isEmpty()) ? data[12] : null;
                                     boolean nonEntityBlock = !entityInteraction && daction != LookupActions.ENTITY_KILL && daction != LookupActions.ENTITY_SPAWN;
+                                    if (nonEntityBlock && data[11] != null && (daction == LookupActions.BLOCK_BREAK || daction == LookupActions.BLOCK_PLACE)) {
+                                        String slimefunId = net.coreprotect.slimefun.SlimefunBlockIdentity.idFromMetadata(
+                                                net.coreprotect.database.statement.BlockStatement.deserializeMetadata(data[11].getBytes(StandardCharsets.ISO_8859_1)));
+                                        if (slimefunId != null) dname += " [SF:" + slimefunId + "]";
+                                    }
                                     String dataText = blockData != null ? blockData : (nonEntityBlock && ddata > 0 ? Integer.toString(ddata) : null);
                                     String tooltip = ChatUtils.buildDetailsTooltip(null, tooltipType, null, dataText, !rbd.isEmpty());
                                     String chatRow = timeago + " " + tag + " " + Phrase.build(phrase, Color.DARK_AQUA + rbd + dplayer + Color.WHITE + rbd, ChatUtils.createTooltip(Color.DARK_AQUA + rbd + dname, tooltip) + Color.WHITE, selector);
@@ -1043,6 +1048,11 @@ public class StandardLookupThread implements Runnable {
         try {
             int type = Integer.parseInt(row[5]);
             int amount = Integer.parseInt(row[10]);
+            if (amount < 0 && row.length > 13 && "0".equals(row[13])) {
+                String id = net.coreprotect.slimefun.SlimefunBlockIdentity.idFromMetadata(
+                        net.coreprotect.database.statement.BlockStatement.deserializeMetadata(row[11].getBytes(StandardCharsets.ISO_8859_1)));
+                return id != null && id.equalsIgnoreCase(expectedId);
+            }
             ItemStack item = ItemUtils.getItemStack(row[11].getBytes(StandardCharsets.ISO_8859_1), type, amount);
             return item != null && item.hasItemMeta()
                     && net.coreprotect.utility.SlimefunItemId.matches(item.getItemMeta(), expectedId);

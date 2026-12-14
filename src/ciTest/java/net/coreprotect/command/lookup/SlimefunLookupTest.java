@@ -3,6 +3,9 @@ package net.coreprotect.command.lookup;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
 
 import java.util.List;
 import java.util.Map;
@@ -29,6 +32,19 @@ class SlimefunLookupTest {
         assertEquals(100, request.forPage(2, 7).scope.endTime);
         assertEquals(100, request.forSession(0).scope.endTime);
         assertFalse(LookupResultUi.isRollbackEligible(request));
+    }
+
+    @Test
+    void matchesRecordedBlockIdentityInsteadOfBackingMaterial() {
+        Object entry = Map.of(net.coreprotect.slimefun.MachineBreakSnapshot.METADATA_KEY, Map.of("id", "ELECTRIC_MOTOR"));
+        byte[] metadata = net.coreprotect.database.statement.BlockStatement.serializeMetadata(List.of(entry), net.coreprotect.database.DatabaseType.SQLITE);
+        String[] row = new String[15];
+        row[5] = "1";
+        row[10] = "-1";
+        row[11] = new String(metadata, StandardCharsets.ISO_8859_1);
+        row[13] = "0";
+        assertTrue(StandardLookupThread.matchesSlimefunId(row, "electric_motor"));
+        assertFalse(StandardLookupThread.matchesSlimefunId(row, "OTHER"));
     }
 
     @Test

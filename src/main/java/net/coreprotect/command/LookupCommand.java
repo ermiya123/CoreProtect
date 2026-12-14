@@ -243,10 +243,13 @@ public class LookupCommand {
         boolean forceglobal = worldFilterName != null || CommandParser.parseForceGlobal(args);
 
         if (slimefunId != null && (startTime <= 0 || outputMode != LookupOutputMode.DETAIL
-                || argAction.isEmpty() || argAction.stream().anyMatch(action -> action != LookupActions.CONTAINER && action != LookupActions.ITEM)
+                || argAction.isEmpty() || argAction.stream().anyMatch(action -> action != LookupActions.CONTAINER && action != LookupActions.ITEM
+                        && action != LookupActions.BLOCK_BREAK && action != LookupActions.BLOCK_PLACE)
+                || ((argAction.contains(LookupActions.BLOCK_BREAK) || argAction.contains(LookupActions.BLOCK_PLACE))
+                        && (argAction.contains(LookupActions.CONTAINER) || argAction.contains(LookupActions.ITEM)))
                 || argUsers.contains("#container"))) {
             emitError(player, errorSink, Color.DARK_AQUA + "CoreProtect " + Color.WHITE
-                    + "- Slimefun ID lookup requires t:<time> and a:container, a:item or a:inventory; summary/count and #container are unsupported.");
+                    + "- Slimefun ID lookup requires t:<time> and a:block, a:container, a:item or a:inventory without mixing block and item actions; summary/count and #container are unsupported.");
             return null;
         }
 

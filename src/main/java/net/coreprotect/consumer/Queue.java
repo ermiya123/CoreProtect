@@ -246,6 +246,14 @@ public class Queue {
     }
 
     public static void queueBlockPlace(String user, BlockState blockLocation, Material blockType, BlockState blockReplaced, Material forceType, int forceD, int forceData, String blockData, String deferredArtName) {
+        queueBlockPlaceInternal(user, blockLocation, blockType, blockReplaced, forceType, forceD, forceData, blockData, deferredArtName);
+    }
+
+    public static void queueSlimefunBlockPlace(String user, BlockState blockLocation, Material blockType, BlockState blockReplaced, String blockData, net.coreprotect.slimefun.SlimefunBlockIdentity identity) {
+        queueBlockPlaceInternal(user, blockLocation, blockType, blockReplaced, null, -1, 0, blockData, identity);
+    }
+
+    private static void queueBlockPlaceInternal(String user, BlockState blockLocation, Material blockType, BlockState blockReplaced, Material forceType, int forceD, int forceData, String blockData, Object capturedDetail) {
         // If force_data equals "1", current block data will be used in consumer.
         Material type = blockType;
         int data = 0;
@@ -279,15 +287,15 @@ public class Queue {
             forceData = 1;
         }
 
-        Object detail = null;
+        Object detail = capturedDetail instanceof net.coreprotect.slimefun.SlimefunBlockIdentity ? capturedDetail : null;
         if (forceD != -1) {
             data = forceD;
             forceData = 1;
         }
-        else if (type == Material.PAINTING && deferredArtName != null && !deferredArtName.isEmpty()) {
+        else if (type == Material.PAINTING && capturedDetail instanceof String && !((String) capturedDetail).isEmpty()) {
             data = -1;
             forceData = 1;
-            detail = deferredArtName;
+            detail = capturedDetail;
         }
 
         String replacedBlockData = null;
@@ -299,9 +307,18 @@ public class Queue {
     }
 
     protected static void queueBlockPlaceDelayed(final String user, final Location placed, final Material type, final String blockData, final BlockState replaced, int ticks) {
+        queueBlockPlaceDelayed(user, placed, type, blockData, replaced, ticks, null);
+    }
+
+    protected static void queueBlockPlaceDelayed(final String user, final Location placed, final Material type, final String blockData, final BlockState replaced, int ticks, final net.coreprotect.slimefun.SlimefunBlockIdentity identity) {
         Scheduler.scheduleSyncDelayedTask(CoreProtect.getInstance(), () -> {
             try {
-                queueBlockPlace(user, placed.getBlock().getState(), type, replaced, null, -1, 0, blockData);
+                if (identity != null) {
+                    queueSlimefunBlockPlace(user, placed.getBlock().getState(), type, replaced, blockData, identity);
+                }
+                else {
+                    queueBlockPlace(user, placed.getBlock().getState(), type, replaced, null, -1, 0, blockData);
+                }
             }
             catch (Exception e) {
                 ErrorReporter.report(e);

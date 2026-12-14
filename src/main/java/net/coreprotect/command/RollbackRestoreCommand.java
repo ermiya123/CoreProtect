@@ -103,6 +103,16 @@ public class RollbackRestoreCommand {
         if (args == null) {
             args = new String[0];
         }
+        String[] originalArgs = args.clone();
+        net.coreprotect.slimefun.SlimefunRollbackFilter slimefunFilter;
+        try {
+            slimefunFilter = net.coreprotect.slimefun.SlimefunRollbackFilter.parse(args);
+        }
+        catch (IllegalArgumentException e) {
+            sink.accept(Color.DARK_AQUA + "CoreProtect " + Color.WHITE + "- " + e.getMessage());
+            return null;
+        }
+        if (slimefunFilter != null) args = slimefunFilter.remainingArgs();
         String lookupOnlyFlag = findLookupOnlyFlag(args);
         if (lookupOnlyFlag != null) {
             sink.accept(Color.DARK_AQUA + "CoreProtect " + Color.WHITE + "- " + Phrase.build(Phrase.INVALID_PARAMETER, lookupOnlyFlag));
@@ -157,6 +167,20 @@ public class RollbackRestoreCommand {
 
         if (argBlocks == null || argExclude == null || argExcludeUsers == null) {
             return null;
+        }
+        if (slimefunFilter != null) {
+            if (isRestoreCommand(corecommand) || argUsers.contains("#container") || (preview > 1 && savedRollback == null)) {
+                sink.accept(Color.DARK_AQUA + "CoreProtect " + Color.WHITE + "- Slimefun filters support block rollback and preview only.");
+                return null;
+            }
+            if (argAction.isEmpty()) {
+                argAction.add(LookupActions.BLOCK_BREAK);
+                argAction.add(LookupActions.BLOCK_PLACE);
+            }
+            if (argAction.stream().anyMatch(action -> action != LookupActions.BLOCK_BREAK && action != LookupActions.BLOCK_PLACE)) {
+                sink.accept(Color.DARK_AQUA + "CoreProtect " + Color.WHITE + "- Slimefun filters require block actions only.");
+                return null;
+            }
         }
 
         boolean validCombo = useDefaultChat
@@ -414,7 +438,7 @@ public class RollbackRestoreCommand {
         }
 
         return new PreparedRollback(
-                args,
+                originalArgs,
                 savedRollback,
                 finalAction,
                 argNoisy,
@@ -432,7 +456,8 @@ public class RollbackRestoreCommand {
                 preview,
                 resolvedContainerEntityId,
                 timeStart,
-                timeEnd);
+                timeEnd,
+                slimefunFilter);
     }
 
     private static void executePreparedRollback(CommandSender player, Command command, PreparedRollback prepared, UiFlag capturedFlag) {
@@ -456,6 +481,10 @@ public class RollbackRestoreCommand {
             final Integer finalContainerEntityId = prepared.containerEntityId;
             final long finalTimeStart = prepared.timeStart;
             final long finalTimeEnd = prepared.timeEnd;
+            final net.coreprotect.slimefun.SlimefunRollbackFilter finalSlimefunFilter = prepared.slimefunFilter;
+            if (finalSlimefunFilter != null && finalSlimefunFilter.hasExclusions()) {
+                Chat.sendMessage(player, Color.DARK_AQUA + "CoreProtect " + Color.WHITE + "- Slimefun exclusion only processes records with a known Slimefun ID; ordinary and older unmarked records are skipped.");
+            }
             final List<Object> savedRollback = prepared.savedRollback;
             final SavedOrigin operationOrigin = SavedOrigin.capture(player, ConfigHandler.savedRollbackStore().generation());
             final Util.SenderConnection senderConnection = Util.captureSenderConnection(player2);
@@ -628,10 +657,10 @@ public class RollbackRestoreCommand {
                                     }
                                     else {
                                         if (replaySnapshot != null || snapshotBuilder != null) {
-                                            Rollback.performRollbackRestore(statement, player2, uuidList, rollbackusers2, rtime, blist, elist, euserlist, finalArgAction, finalEntityActionFilter, location, radius, finalTimeStart, finalTimeEnd, restrictWorld, false, verbose, action, finalPreview, admission, replaySnapshot, snapshotBuilder, releaseBeforeCompletion);
+                                            Rollback.performRollbackRestore(statement, player2, uuidList, rollbackusers2, rtime, blist, elist, euserlist, finalArgAction, finalEntityActionFilter, location, radius, finalTimeStart, finalTimeEnd, restrictWorld, false, verbose, action, finalPreview, admission, replaySnapshot, snapshotBuilder, releaseBeforeCompletion, finalSlimefunFilter);
                                         }
                                         else {
-                                            Rollback.performRollbackRestore(statement, player2, uuidList, rollbackusers2, rtime, blist, elist, euserlist, finalArgAction, finalEntityActionFilter, location, radius, finalTimeStart, finalTimeEnd, restrictWorld, false, verbose, action, finalPreview, admission, null, null, releaseBeforeCompletion);
+                                            Rollback.performRollbackRestore(statement, player2, uuidList, rollbackusers2, rtime, blist, elist, euserlist, finalArgAction, finalEntityActionFilter, location, radius, finalTimeStart, finalTimeEnd, restrictWorld, false, verbose, action, finalPreview, admission, null, null, releaseBeforeCompletion, finalSlimefunFilter);
                                         }
                                     }
                                 }
@@ -741,11 +770,13 @@ public class RollbackRestoreCommand {
         private final Integer containerEntityId;
         private final long timeStart;
         private final long timeEnd;
+        private final net.coreprotect.slimefun.SlimefunRollbackFilter slimefunFilter;
 
         private PreparedRollback(String[] args, List<Object> savedRollback, int finalAction, int noisy, String timeString,
                 List<String> uuids, List<String> rollbackUsers, List<Object> restrictBlocks, Map<Object, Boolean> excludeBlocks,
                 List<String> excludeUsers, Location location, int worldId, Integer[] radius, List<Integer> actionList,
-                EntityActionFilter entityActionFilter, int preview, Integer containerEntityId, long timeStart, long timeEnd) {
+                EntityActionFilter entityActionFilter, int preview, Integer containerEntityId, long timeStart, long timeEnd,
+                net.coreprotect.slimefun.SlimefunRollbackFilter slimefunFilter) {
             this.args = args;
             this.savedRollback = savedRollback;
             this.finalAction = finalAction;
@@ -765,6 +796,7 @@ public class RollbackRestoreCommand {
             this.containerEntityId = containerEntityId;
             this.timeStart = timeStart;
             this.timeEnd = timeEnd;
+            this.slimefunFilter = slimefunFilter;
         }
     }
 

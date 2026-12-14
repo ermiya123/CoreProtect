@@ -47,6 +47,7 @@ public final class BlockPlaceListener extends Queue implements Listener {
             String bBlockData = null;
             BlockState blockReplaced = event.getBlockReplacedState();
             Material blockType = blockPlaced.getType();
+            net.coreprotect.slimefun.SlimefunBlockIdentity slimefunIdentity = net.coreprotect.slimefun.SlimefunBlockIdentity.fromItem(event.getItemInHand());
             List<BlockState> replacedBlockStates = event instanceof BlockMultiPlaceEvent ? ((BlockMultiPlaceEvent) event).getReplacedBlockStates() : null;
             boolean abort = false;
             boolean placed = true;
@@ -63,7 +64,7 @@ public final class BlockPlaceListener extends Queue implements Listener {
                     bBlockData = waterlogged.getAsString();
                     blockReplaced = null;
                 }
-                Queue.queueBlockPlaceDelayed(player.getName(), blockPlaced.getLocation(), blockPlaced.getType(), bBlockData, blockReplaced, 0);
+                Queue.queueBlockPlaceDelayed(player.getName(), blockPlaced.getLocation(), blockPlaced.getType(), bBlockData, blockReplaced, 0, slimefunIdentity);
                 abort = true;
             }
             else if (BlockGroup.FIRE.contains(blockType)) {
@@ -128,7 +129,12 @@ public final class BlockPlaceListener extends Queue implements Listener {
                     }
                 }
 
-                Queue.queueBlockPlace(player.getName(), blockState, blockPlaced.getType(), blockReplaced, null, -1, 0, bBlockData);
+                if (slimefunIdentity != null) {
+                    Queue.queueSlimefunBlockPlace(player.getName(), blockState, blockPlaced.getType(), blockReplaced, bBlockData, slimefunIdentity);
+                }
+                else {
+                    Queue.queueBlockPlace(player.getName(), blockState, blockPlaced.getType(), blockReplaced, null, -1, 0, bBlockData);
+                }
 
                 if (blockState instanceof Sign && Config.getConfig(world).SIGN_TEXT) {
                     try {

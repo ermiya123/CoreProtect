@@ -49,6 +49,7 @@ import net.coreprotect.model.item.InventorySources;
 import net.coreprotect.model.lookup.EntityLookupContext;
 import net.coreprotect.model.rollback.RollbackRowSnapshot;
 import net.coreprotect.paper.PaperAdapter;
+import net.coreprotect.slimefun.SlimefunRollbackFilter;
 import net.coreprotect.thread.Scheduler;
 import net.coreprotect.thread.TickTimeMonitor;
 import net.coreprotect.utility.Chat;
@@ -84,6 +85,10 @@ public class Rollback extends RollbackUtil {
     }
 
     public static List<String[]> performRollbackRestore(Statement statement, CommandSender user, List<String> checkUuids, List<String> checkUsers, String timeString, List<Object> restrictList, Map<Object, Boolean> excludeList, List<String> excludeUserList, List<Integer> actionList, EntityActionFilter entityActionFilter, Location location, Integer[] radius, long startTime, long endTime, boolean restrictWorld, boolean lookup, boolean verbose, final int rollbackType, final int preview, BooleanSupplier admission, RollbackRowSnapshot replaySnapshot, RollbackRowSnapshot.Builder captureBuilder, Runnable beforeCompletionOutput) {
+        return performRollbackRestore(statement, user, checkUuids, checkUsers, timeString, restrictList, excludeList, excludeUserList, actionList, entityActionFilter, location, radius, startTime, endTime, restrictWorld, lookup, verbose, rollbackType, preview, admission, replaySnapshot, captureBuilder, beforeCompletionOutput, null);
+    }
+
+    public static List<String[]> performRollbackRestore(Statement statement, CommandSender user, List<String> checkUuids, List<String> checkUsers, String timeString, List<Object> restrictList, Map<Object, Boolean> excludeList, List<String> excludeUserList, List<Integer> actionList, EntityActionFilter entityActionFilter, Location location, Integer[] radius, long startTime, long endTime, boolean restrictWorld, boolean lookup, boolean verbose, final int rollbackType, final int preview, BooleanSupplier admission, RollbackRowSnapshot replaySnapshot, RollbackRowSnapshot.Builder captureBuilder, Runnable beforeCompletionOutput, SlimefunRollbackFilter slimefunFilter) {
         List<String[]> list = new ArrayList<>();
         EntitySpawnRollbackHandler.Context entitySpawnContext = null;
         String userString = user == null ? "#server" : user.getName();
@@ -129,7 +134,7 @@ public class Rollback extends RollbackUtil {
                     }
                 }
             }
-            boolean includeItemLookup = exactEntityContainerId == null && Config.getGlobal().ROLLBACK_ITEMS && !checkUsers.contains("#container")
+            boolean includeItemLookup = slimefunFilter == null && exactEntityContainerId == null && Config.getGlobal().ROLLBACK_ITEMS && !checkUsers.contains("#container")
                     && (actionList.isEmpty() || actionList.contains(LookupActions.CONTAINER) || rollbackContainerItems) && preview == 0;
             boolean entityLocationsReconciled = false;
 
@@ -147,13 +152,25 @@ public class Rollback extends RollbackUtil {
                     lookupList = Lookup.performLookupRaw(statement, user, checkUuids, checkUsers, restrictList, excludeList, excludeUserList, actionList, entityActionFilter, entityContext, location, radius, null, startTime, endTime, -1, -1, restrictWorld, lookup, exactEntityContainerId, replaySnapshot);
                 }
                 else {
-                    lookupList = Lookup.performLookupRaw(statement, user, checkUuids, checkUsers, restrictList, excludeList, excludeUserList, actionList, entityActionFilter, entityContext, location, radius, null, startTime, endTime, -1, -1, restrictWorld, lookup, exactEntityContainerId);
+                    int candidateOffset = slimefunFilter == null ? -1 : 0;
+                    int candidateCount = slimefunFilter == null ? -1 : SlimefunRollbackFilter.CANDIDATE_LIMIT + 1;
+                    lookupList = Lookup.performLookupRaw(statement, user, checkUuids, checkUsers, restrictList, excludeList, excludeUserList, actionList, entityActionFilter, entityContext, location, radius, null, startTime, endTime, candidateOffset, candidateCount, restrictWorld, lookup, exactEntityContainerId);
                 }
             }
 
             if (lookupList == null) {
                 sendAborted(user, "Unable to load rollback records from the database.");
                 return null;
+            }
+            if (slimefunFilter != null) {
+                if (lookupList.size() > SlimefunRollbackFilter.CANDIDATE_LIMIT) {
+                    sendAborted(user, "Slimefun filter exceeds 2,000 candidate block records; narrow the time, radius or users.");
+                    return null;
+                }
+                // Never infer an identity from the backing material. Historical
+                // rows and other actions without a recorded ID are not safe
+                // candidates for an ID-filtered rollback.
+                lookupList.removeIf(row -> !slimefunFilter.matchesBlockRow(row));
             }
 
             List<Object[]> spawnList = new ArrayList<>();

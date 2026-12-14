@@ -732,12 +732,7 @@ public class Process {
                                     break;
                                 case Process.BLOCK_PLACE:
                                     Object placeDetail = QueuePayload.detail(payload);
-                                    if (placeDetail instanceof String) {
-                                        BlockPlaceProcess.process(writeBatch, writeBatch, i, blockType, blockData, replaceType, replaceData, forceData, user, object, (String) data[7], (String) data[8], (String) placeDetail);
-                                    }
-                                    else {
-                                        BlockPlaceProcess.process(writeBatch, writeBatch, i, blockType, blockData, replaceType, replaceData, forceData, user, object, (String) data[7], (String) data[8]);
-                                    }
+                                    BlockPlaceProcess.process(writeBatch, writeBatch, i, blockType, blockData, replaceType, replaceData, forceData, user, object, (String) data[7], (String) data[8], placeDetail);
                                     break;
                                 case Process.SIGN_TEXT:
                                     SignTextProcess.process(writeBatch, i, processId, id, forceData, user, object, replaceData, blockData);

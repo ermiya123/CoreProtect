@@ -39,6 +39,8 @@ class MachineBreakSnapshotTest {
         BlockStorage.menu = null;
         BlockStorage.id = null;
         BlockStorage.json = null;
+        BlockMenuPreset.registered = null;
+        BlockMenuPreset.universal = false;
     }
 
     @Test
@@ -69,6 +71,24 @@ class MachineBreakSnapshotTest {
             assertNotNull(roundTrip, type.name());
             assertEquals(decoded, roundTrip, type.name());
         }
+    }
+
+    @Test
+    void capturesAnUnloadedRegisteredLegacyMenu() throws Exception {
+        Plugin plugin = mock(Plugin.class);
+        when(plugin.isEnabled()).thenReturn(true);
+        Block block = mock(Block.class);
+        Inventory inventory = mock(Inventory.class);
+        when(inventory.getSize()).thenReturn(9);
+        BlockStorage.id = "MACHINE";
+        BlockStorage.json = "{\"id\":\"MACHINE\"}";
+        BlockStorage.loaded = false;
+        BlockMenuPreset.registered = new BlockMenuPreset(Set.of(1));
+        BlockStorage.menu = new BlockMenu(BlockMenuPreset.registered, inventory);
+        MachineBreakSnapshot snapshot = MachineBreakSnapshot.capture(plugin, block);
+        assertNotNull(snapshot);
+        assertEquals("MACHINE", snapshot.machineId());
+        assertEquals(1, BlockStorage.reads);
     }
 
     @Test

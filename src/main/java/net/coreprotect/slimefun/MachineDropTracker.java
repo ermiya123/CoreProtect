@@ -66,9 +66,15 @@ public final class MachineDropTracker {
         if (menuDrop) {
             frame.drops.add(new Drop(entity.getUniqueId(), item.clone(), false));
         }
-        else if (machineDrop && item.hasItemMeta()
-                && SlimefunItemId.matches(item.getItemMeta(), frame.snapshot.machineId())) {
-            frame.drops.add(new Drop(entity.getUniqueId(), item.clone(), true));
+        else if (machineDrop) {
+            if (item.hasItemMeta() && SlimefunItemId.matches(item.getItemMeta(), frame.snapshot.machineId())) {
+                frame.drops.add(new Drop(entity.getUniqueId(), item.clone(), true));
+            }
+            else {
+                // Extra drops from handlers cannot be reconstructed from the
+                // snapshot. Never restore a machine while those remain out.
+                frame.invalid = true;
+            }
         }
     }
 

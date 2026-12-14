@@ -9,17 +9,21 @@ CoreProtect has stored with decodable item metadata:
 /co sfmachine ELECTRIC_MOTOR
 ```
 
-The ID filter is case-insensitive and requires a time range and item, container,
-or inventory action. It scans at most 2,000 candidates. `/co sfmachine` is a
+The ID filter is case-insensitive and requires a time range and an explicit
+block, item, container, or inventory action. It scans at most 2,000 candidates.
+For example, `/co lookup u:Steve t:7d a:block sf:ELECTRIC_FURNACE` searches
+recorded block placements and breaks. `/co sfmachine` is a
 read-only inspection of an already-loaded legacy BlockMenu; look directly at the
 machine within six blocks. The optional ID filters items in its slots, not the
 machine itself. Records absent from the CoreProtect database cannot be found.
 
 ## Experimental machine rollback
 
-When a player directly breaks an already-loaded legacy BlockMenu, the plugin
-attempts to capture its Slimefun ID, block-info and stored slots. A rollback of
-that recorded break attempts to restore the block, captured slots and ticker.
+Direct placements of identifiable Slimefun items record the Slimefun ID. When a
+player directly breaks a legacy BlockMenu, the plugin attempts to capture its
+Slimefun ID, block-info and stored slots, loading a registered non-universal menu
+if necessary. A rollback of that recorded break attempts to restore the block,
+captured slots and ticker.
 This does not cover Folia, explosions, indirect breaks, universal menus, all
 addon storage, machine placement rollback, restore/undo, or historical inventory
 transactions. A machine record created before capture was installed does not
@@ -37,7 +41,26 @@ Captured records that cannot be serialized exactly, or cannot be matched to
 original drops, are not safe to restore as vanilla blocks. If block metadata is
 unreadable, rollback at that location is refused. Machine rollback also respects
 the existing `rollback-items` setting; it is not attempted when that setting is
-off. The `sf:` filter is lookup-only and remains rejected by rollback and purge.
+off. Purge still rejects Slimefun filters.
+
+For block rollback, use `i:sf:<ID>` or `e:sf:<ID>`, for example:
+
+```
+/co rollback u:Steve t:1h a:break i:sf:ELECTRIC_FURNACE
+/co rollback u:Steve t:1h a:break e:sf:ELECTRIC_FURNACE
+```
+
+Only block records with a recorded, valid Slimefun ID are considered. In
+particular `e:sf:` skips unmarked vanilla and historical records as well as the
+excluded IDs, because an unmarked historical block cannot safely be identified
+as vanilla. Slimefun filters cannot be mixed with vanilla include/exclude filters
+or item/container actions. The rollback and its preview abort if the underlying
+query finds more than 2,000 candidate block records before ID filtering; narrow
+the time, users or radius and try again. Placement records can be searched and
+may appear in preview, but rolling back Slimefun placement is refused: safe
+removal of Slimefun and addon storage is not yet implemented. Preview does not
+validate machine drops or guarantee that an actual rollback will succeed.
+Undo/restore of these machine changes is not supported.
 
 The world, Slimefun storage and database do not form an atomic transaction.
 Errors or crashes during restoration can leave partial state or lose/duplicate

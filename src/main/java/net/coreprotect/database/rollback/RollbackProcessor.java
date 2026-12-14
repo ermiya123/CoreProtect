@@ -142,7 +142,8 @@ public class RollbackProcessor extends Queue {
                     String key = machineLocationKey(row);
                     blockRowsPerLocation.merge(key, 1, Integer::sum);
                     List<Object> capturedMeta = row[12] instanceof byte[] ? RollbackUtil.deserializeMetadata((byte[]) row[12]) : null;
-                    if (MachineBreakSnapshot.isMachineRow(row, capturedMeta)) {
+                    if (MachineBreakSnapshot.isMachineRow(row, capturedMeta)
+                            || (capturedMeta != null && capturedMeta.stream().anyMatch(net.coreprotect.slimefun.SlimefunBlockIdentity::isMetadataEntry))) {
                         machineLocations.add(key);
                     }
                     else if (row[12] instanceof byte[] && capturedMeta == null) {
@@ -186,6 +187,12 @@ public class RollbackProcessor extends Queue {
                 }
                 String machineKey = preview == 0 ? machineLocationKey(row) : null;
                 if (preview == 0 && machineLocations.contains(machineKey)) {
+                    if (meta != null && meta.stream().anyMatch(net.coreprotect.slimefun.SlimefunBlockIdentity::isMetadataEntry)) {
+                        machineFailed = true;
+                        Bukkit.getLogger().warning("CoreProtect refused rollback of Slimefun placement at " + bukkitRollbackWorld.getName() + ":" + machineKey
+                                + ": safe removal of Slimefun storage is not supported yet.");
+                        continue;
+                    }
                     long machineEntries = meta == null ? 0 : meta.stream().filter(MachineBreakSnapshot::isMetadataEntry).count();
                     Object machineMeta = machineEntries == 1 ? meta.stream().filter(MachineBreakSnapshot::isMetadataEntry).findFirst().orElse(null) : null;
                     if (blockRowsPerLocation.get(machineKey) != 1 || machineMeta == null) {

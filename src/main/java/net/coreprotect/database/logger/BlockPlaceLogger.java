@@ -118,6 +118,13 @@ public class BlockPlaceLogger {
 
             int userId = UserStatement.getId(preparedStmt, event.getUser(), true);
             Location eventLocation = event.getLocation();
+            Location originalLocation = block.getLocation();
+            if (meta != null && meta.stream().anyMatch(net.coreprotect.slimefun.SlimefunBlockIdentity::isMetadataEntry)
+                    && (eventLocation == null || !java.util.Objects.equals(originalLocation.getWorld(), eventLocation.getWorld())
+                            || originalLocation.getBlockX() != eventLocation.getBlockX() || originalLocation.getBlockY() != eventLocation.getBlockY()
+                            || originalLocation.getBlockZ() != eventLocation.getBlockZ())) {
+                throw new IllegalStateException("A Slimefun placement cannot be logged at a different location");
+            }
             int wid = WorldUtils.getWorldId(eventLocation.getWorld().getName());
             int time = (int) (System.currentTimeMillis() / 1000L);
 
